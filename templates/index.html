@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
+    <title>KNN Classifier - Pemeriksaan Berita</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='style.css') }}"
+    />
+  </head>
+
+  <body>
+    <div class="container">
+      <header>
+        <h1>KNN Classifier</h1>
+        <p>Pemeriksaan Dataset Berita</p>
+      </header>
+
+      <section class="card">
+        <h2>Informasi Dataset</h2>
+        <p><strong>Status:</strong> {{ pesan }}</p>
+        <p><strong>Total data:</strong> {{ total_data }}</p>
+
+        <h3>Nama Kolom:</h3>
+        {% if nama_kolom %}
+        <ul>
+          {% for kolom in nama_kolom %}
+          <li>{{ kolom }}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p>Kolom dataset tidak ditemukan.</p>
+        {% endif %}
+      </section>
+
+      <section class="card">
+        <h2>Uji Klasifikasi Berita</h2>
+
+        <form
+          method="POST"
+          action="/"
+        >
+          <div class="form-group">
+            <label for="berita">Masukkan Teks Berita:</label>
+            <textarea
+              name="berita"
+              id="berita"
+              rows="7"
+              placeholder="Masukkan teks berita yang ingin diperiksa..."
+              required
+            >
+{{ berita }}</textarea
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="k">Jumlah Tetangga (K):</label>
+            <select
+              name="k"
+              id="k"
+            >
+              <option value="3">K = 3</option>
+              <option
+                value="5"
+                selected
+              >
+                K = 5
+              </option>
+              <option value="7">K = 7</option>
+            </select>
+          </div>
+
+          <button type="submit">Proses Klasifikasi</button>
+        </form>
+
+        {% if error_input %}
+        <p class="error">{{ error_input }}</p>
+        {% endif %}
+      </section>
+
+      {% if hasil is not none %}
+
+      <section class="card">
+        <h2>Hasil Klasifikasi</h2>
+        <p><strong>Hasil Prediksi:</strong> <span class="hasil">{{ hasil }}</span></p>
+        <p><strong>Label Prediksi:</strong> {{ hasil_label }}</p>
+        <p><strong>Jumlah Tetangga:</strong> K = {{ k }}</p>
+      </section>
+
+      <section class="card">
+        <h2>1. Perhitungan Bobot TF-IDF</h2>
+        <p>TF-IDF mengubah teks berita menjadi representasi angka berdasarkan bobot kata.</p>
+
+        {% if tfidf_terms %}
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>No</th>
+                <th>Kata</th>
+                <th>Bobot TF-IDF</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in tfidf_terms %}
+              <tr>
+                <td>{{ loop.index }}</td>
+                <td>{{ item.kata }}</td>
+                <td>{{ "%.6f"|format(item.bobot) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p>Tidak ditemukan fitur TF-IDF.</p>
+        {% endif %}
+      </section>
+
+      <section class="card">
+        <h2>2. Perhitungan Jarak Seluruh Data Latih</h2>
+        <p>Jarak dihitung menggunakan Cosine Distance terhadap seluruh data latih.</p>
+        <p><strong>Total data latih:</strong> {{ jumlah_data_latih }}</p>
+
+        <details>
+          <summary>Lihat Seluruh Hasil Perhitungan Jarak</summary>
+
+          {% if semua_jarak %}
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>No</th>
+                  <th>ID Data Latih</th>
+                  <th>Jarak</th>
+                  <th>Label</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in semua_jarak %}
+                <tr>
+                  <td>{{ loop.index }}</td>
+                  <td>{{ item.id }}</td>
+                  <td>{{ "%.8f"|format(item.jarak) }}</td>
+                  <td>{% if item.label == "0" %} Bukan Hoaks {% elif item.label == "1" %} Hoaks {% else %} {{ item.label }} {% endif %}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p>Data jarak belum tersedia.</p>
+          {% endif %}
+        </details>
+      </section>
+
+      <section class="card">
+        <h2>3. {{ k }} Tetangga Terdekat (K = {{ k }})</h2>
+        <p>Data dengan jarak paling kecil dipilih sebagai tetangga terdekat.</p>
+
+        {% if tetangga %}
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Urutan</th>
+                <th>ID Data Latih</th>
+                <th>Jarak</th>
+                <th>Label</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in tetangga %}
+              <tr>
+                <td>{{ item.urutan }}</td>
+                <td>{{ item.id }}</td>
+                <td>{{ "%.8f"|format(item.jarak) }}</td>
+                <td>{% if item.label == "0" %} Bukan Hoaks {% elif item.label == "1" %} Hoaks {% else %} {{ item.label }} {% endif %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p>Data tetangga terdekat belum tersedia.</p>
+        {% endif %}
+      </section>
+
+      <section class="card">
+        <h2>4. Perhitungan Voting Kelas</h2>
+        <p>Voting menggunakan bobot berdasarkan kebalikan jarak tetangga.</p>
+
+        {% if voting %}
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Kelas</th>
+                <th>Jumlah Tetangga</th>
+                <th>Total Bobot Voting</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in voting %}
+              <tr>
+                <td>{% if item.kelas == "0" %} Bukan Hoaks {% elif item.kelas == "1" %} Hoaks {% else %} {{ item.kelas }} {% endif %}</td>
+                <td>{{ item.jumlah }}</td>
+                <td>{{ "%.8f"|format(item.bobot) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p>Data voting belum tersedia.</p>
+        {% endif %}
+
+        <p><strong>Kesimpulan:</strong> Kelas dengan total bobot voting terbesar menjadi hasil prediksi.</p>
+      </section>
+
+      {% endif %}
+
+      <section class="card">
+        <h2>Informasi Algoritma KNN</h2>
+        <ul>
+          <li>Algoritma: K-Nearest Neighbors</li>
+          <li>Ekstraksi fitur: TF-IDF</li>
+          <li>Pengukuran jarak: Cosine Distance</li>
+          <li>Jumlah tetangga: K = 3, 5, atau 7</li>
+          <li>Metode voting: Distance Weighted Voting</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>Evaluasi Model</h2>
+
+        <p><strong>Total data:</strong> 27.436</p>
+        <p><strong>Data latih:</strong> 21.948</p>
+        <p><strong>Data pengujian:</strong> 5.488</p>
+        <p><strong>Akurasi:</strong> 94,52%</p>
+
+        <h3>Confusion Matrix</h3>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th></th>
+                <th>Prediksi Bukan Hoaks</th>
+                <th>Prediksi Hoaks</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>Aktual Bukan Hoaks</th>
+                <td>4093</td>
+                <td>97</td>
+              </tr>
+              <tr>
+                <th>Aktual Hoaks</th>
+                <td>204</td>
+                <td>1094</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Classification Report</h3>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Kelas</th>
+                <th>Precision</th>
+                <th>Recall</th>
+                <th>F1-Score</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Bukan Hoaks</td>
+                <td>0.95</td>
+                <td>0.98</td>
+                <td>0.96</td>
+              </tr>
+              <tr>
+                <td>Hoaks</td>
+                <td>0.92</td>
+                <td>0.84</td>
+                <td>0.88</td>
+              </tr>
+              <tr>
+                <td>Macro Average</td>
+                <td>0.94</td>
+                <td>0.91</td>
+                <td>0.92</td>
+              </tr>
+              <tr>
+                <td>Weighted Average</td>
+                <td>0.94</td>
+                <td>0.95</td>
+                <td>0.94</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Catatan Dataset</h2>
+        <p>Label dataset yang digunakan:</p>
+        <ul>
+          <li>0 = Bukan Hoaks</li>
+          <li>1 = Hoaks</li>
+        </ul>
+
+        <p>
+          Dataset CNN, Kompas, dan Tempo seluruhnya memiliki label 0, sedangkan TurnBackHoax seluruhnya memiliki label 1. Kondisi ini berpotensi menyebabkan model mempelajari karakteristik sumber berita, bukan hanya kebenaran isi berita.
+        </p>
+
+        <p>Oleh karena itu, akurasi model tidak dapat langsung dianggap sebagai bukti kemampuan mendeteksi seluruh berita hoaks.</p>
+      </section>
+
+      <footer>
+        <p>KNN Classifier - Pemeriksaan Dataset Berita</p>
+      </footer>
+    </div>
+  </body>
+</html>

@@ -13,14 +13,20 @@ const labelName = (v) => (Number(v) === 0 ? 'Bukan Hoaks' : 'Hoaks');
 // ========================================
 
 async function loadModel() {
-  $('model-status').textContent = 'Memuat data model...';
+  $('model-status').textContent = 'Memulai pemuatan model...';
   $('model-status').classList.add('loading');
+
+  $('submit-button').disabled = true;
+
+  console.log('1. Memulai pemuatan model');
 
   try {
     const names = ['training-values.f32', 'training-indices.u16', 'training-indptr.u32', 'idf.f32', 'labels.u8', 'vocabulary.json'];
 
     const buffers = await Promise.all(
       names.map(async (name) => {
+        console.log('Mengunduh:', name);
+
         const url = new URL(name, MODEL_DIR);
 
         const response = await fetch(url, {
@@ -28,26 +34,40 @@ async function loadModel() {
         });
 
         if (!response.ok) {
-          throw new Error(`Gagal memuat ${name}. HTTP ${response.status}`);
+          throw new Error(`${name}: HTTP ${response.status}`);
         }
 
-        if (name.endsWith('.json')) {
-          const jsonText = await response.text();
+        let data;
 
-          if (!jsonText.trim()) {
-            throw new Error(`${name} kosong.`);
+        if (name.endsWith('.json')) {
+          const content = await response.text();
+
+          console.log('Ukuran vocabulary.json:', content.length, 'karakter');
+
+          if (!content.trim()) {
+            throw new Error('vocabulary.json kosong.');
           }
 
           try {
-            return JSON.parse(jsonText);
+            data = JSON.parse(content);
           } catch (error) {
-            throw new Error(`${name} tidak valid atau terpotong. Jumlah karakter: ${jsonText.length}`);
+            throw new Error('vocabulary.json tidak valid atau terpotong.');
           }
+        } else {
+          data = await response.arrayBuffer();
+
+          console.log(name, 'berhasil dibaca:', data.byteLength, 'byte');
         }
 
-        return response.arrayBuffer();
+        console.log('Selesai membaca:', name);
+
+        return data;
       }),
     );
+
+    console.log('2. Semua file selesai diunduh');
+
+    $('model-status').textContent = 'Mempersiapkan struktur data model...';
 
     modelData = {
       values: new Float32Array(buffers[0]),
@@ -57,6 +77,8 @@ async function loadModel() {
       labels: new Uint8Array(buffers[4]),
       vocabulary: buffers[5],
     };
+
+    console.log('3. Array model berhasil dibuat');
 
     if (!modelData.vocabulary || typeof modelData.vocabulary !== 'object' || Array.isArray(modelData.vocabulary)) {
       throw new Error('Struktur vocabulary.json tidak valid.');
@@ -70,9 +92,15 @@ async function loadModel() {
       throw new Error('Jumlah indptr tidak sesuai dengan jumlah data latih.');
     }
 
-    if (modelData.indices.length !== modelData.values.length || modelData.indptr[modelData.indptr.length - 1] !== modelData.values.length) {
-      throw new Error('Struktur data TF-IDF training tidak sesuai.');
+    if (modelData.indices.length !== modelData.values.length) {
+      throw new Error('Jumlah indices dan values berbeda.');
     }
+
+    if (modelData.indptr[modelData.indptr.length - 1] !== modelData.values.length) {
+      throw new Error('Struktur data training tidak sesuai.');
+    }
+
+    console.log('4. Pemeriksaan struktur model berhasil');
 
     modelData.featureNames = new Array(modelData.idf.length);
 
@@ -84,13 +112,17 @@ async function loadModel() {
       modelData.featureNames[index] = word;
     }
 
+    console.log('5. Nama fitur berhasil dibuat');
+
     $('model-status').textContent = 'Model siap. ' + modelData.labels.length.toLocaleString('id-ID') + ' data latih berhasil dimuat.';
 
     $('model-status').classList.remove('loading');
 
     $('submit-button').disabled = false;
+
+    console.log('6. MODEL BERHASIL DIMUAT');
   } catch (error) {
-    console.error('Kesalahan pemuatan model:', error);
+    console.error('KESALAHAN PEMUATAN MODEL:', error);
 
     $('model-status').textContent = 'Gagal memuat model: ' + error.message;
 
@@ -178,10 +210,12 @@ function cosineDistance(query, row) {
 
   while (a < query.length && b < row.end - row.start) {
     const qi = query[a].index;
+
     const ri = modelData.indices[row.start + b];
 
     if (qi === ri) {
       dot += query[a].weight * modelData.values[row.start + b];
+
       a++;
       b++;
     } else if (qi < ri) {
@@ -200,6 +234,7 @@ function cosineDistance(query, row) {
 
 function explainDistance(query, index) {
   const start = modelData.indptr[index];
+
   const end = modelData.indptr[index + 1];
 
   let a = 0;
@@ -210,11 +245,14 @@ function explainDistance(query, index) {
 
   while (a < query.length && b < end) {
     const qi = query[a].index;
+
     const ri = modelData.indices[b];
 
     if (qi === ri) {
       const qWeight = query[a].weight;
+
       const trainWeight = modelData.values[b];
+
       const product = qWeight * trainWeight;
 
       similarity += product;
@@ -239,7 +277,9 @@ function explainDistance(query, index) {
 
   return {
     similarity: similarity,
+
     distance: Math.max(0, Math.min(2, 1 - similarity)),
+
     contributions: contributions,
   };
 }
@@ -259,6 +299,7 @@ function classify(text, k) {
 
   for (let i = 0; i < n; i++) {
     const start = modelData.indptr[i];
+
     const end = modelData.indptr[i + 1];
 
     const distance = query.length ? cosineDistance(query, { start, end }) : 1;
@@ -287,10 +328,12 @@ function classify(text, k) {
   });
 
   const votes = [0, 0];
+
   const counts = [0, 0];
 
   neighbors.forEach((item) => {
     votes[item.label] += item.voteWeight;
+
     counts[item.label]++;
   });
 
@@ -359,13 +402,15 @@ function renderDistances(result) {
   $('distance-body').innerHTML = result.distances
     .map(
       (x, i) => `
-        <tr>
-          <td>${i + 1}</td>
-          <td>DL-${String(x.index + 1).padStart(5, '0')}</td>
-          <td>${fmt(x.distance)}</td>
-          <td>${labelName(x.label)}</td>
-        </tr>
-      `,
+          <tr>
+            <td>${i + 1}</td>
+            <td>
+              DL-${String(x.index + 1).padStart(5, '0')}
+            </td>
+            <td>${fmt(x.distance)}</td>
+            <td>${labelName(x.label)}</td>
+          </tr>
+        `,
     )
     .join('');
 }
@@ -380,13 +425,15 @@ function renderNeighbors(result, k) {
   $('neighbors-body').innerHTML = result.neighbors
     .map(
       (x, i) => `
-        <tr>
-          <td>${i + 1}</td>
-          <td>DL-${String(x.index + 1).padStart(5, '0')}</td>
-          <td>${fmt(x.distance)}</td>
-          <td>${labelName(x.label)}</td>
-        </tr>
-      `,
+          <tr>
+            <td>${i + 1}</td>
+            <td>
+              DL-${String(x.index + 1).padStart(5, '0')}
+            </td>
+            <td>${fmt(x.distance)}</td>
+            <td>${labelName(x.label)}</td>
+          </tr>
+        `,
     )
     .join('');
 }
@@ -402,69 +449,76 @@ function renderDistanceExplanation(result) {
         .slice(0, 20)
         .map(
           (x, j) => `
-            <tr>
-              <td>${j + 1}</td>
-              <td>${escapeHtml(x.word || '')}</td>
-              <td>${fmt(x.queryWeight, 8)}</td>
-              <td>${fmt(x.trainWeight, 8)}</td>
-              <td>${fmt(x.product, 10)}</td>
-            </tr>
-          `,
+              <tr>
+                <td>${j + 1}</td>
+                <td>${escapeHtml(x.word || '')}</td>
+                <td>${fmt(x.queryWeight, 8)}</td>
+                <td>${fmt(x.trainWeight, 8)}</td>
+                <td>${fmt(x.product, 10)}</td>
+              </tr>
+            `,
         )
         .join('');
 
       return `
-        <details class="calculation-detail">
-          <summary>
-            Tetangga ${i + 1} -
-            DL-${String(item.index + 1).padStart(5, '0')}
-            (${labelName(item.label)})
-          </summary>
+          <details class="calculation-detail">
 
-          <p>
-            Cosine Similarity =
-            ${fmt(item.similarity, 10)}
-          </p>
+            <summary>
+              Tetangga ${i + 1} -
+              DL-${String(item.index + 1).padStart(5, '0')}
+              (${labelName(item.label)})
+            </summary>
 
-          <p>
-            Cosine Distance =
-            1 - ${fmt(item.similarity, 10)}
-            = <strong>${fmt(item.distance, 10)}</strong>
-          </p>
+            <p>
+              Cosine Similarity =
+              ${fmt(item.similarity, 10)}
+            </p>
 
-          <p>
-            Berikut adalah maksimal 20 kontribusi
-            perkalian bobot fitur terbesar.
-            Nilai similarity dihitung menggunakan
-            seluruh fitur yang sama.
-          </p>
+            <p>
+              Cosine Distance =
+              1 - ${fmt(item.similarity, 10)}
+              =
+              <strong>${fmt(item.distance, 10)}</strong>
+            </p>
 
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>No</th>
-                  <th>Kata / Fitur</th>
-                  <th>Bobot Berita Uji</th>
-                  <th>Bobot Data Latih</th>
-                  <th>Hasil Perkalian</th>
-                </tr>
-              </thead>
+            <p>
+              Berikut adalah maksimal 20 kontribusi
+              perkalian bobot fitur terbesar.
+              Nilai similarity dihitung menggunakan
+              seluruh fitur yang sama.
+            </p>
 
-              <tbody>
-                ${
-                  rows ||
-                  `<tr>
-                    <td colspan="5">
-                      Tidak ditemukan fitur yang sama.
-                    </td>
-                  </tr>`
-                }
-              </tbody>
-            </table>
-          </div>
-        </details>
-      `;
+            <div class="table-wrap">
+
+              <table>
+
+                <thead>
+                  <tr>
+                    <th>No</th>
+                    <th>Kata / Fitur</th>
+                    <th>Bobot Berita Uji</th>
+                    <th>Bobot Data Latih</th>
+                    <th>Hasil Perkalian</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  ${
+                    rows ||
+                    `<tr>
+                      <td colspan="5">
+                        Tidak ditemukan fitur yang sama.
+                      </td>
+                    </tr>`
+                  }
+                </tbody>
+
+              </table>
+
+            </div>
+
+          </details>
+        `;
     })
     .join('');
 }
@@ -477,26 +531,28 @@ function renderVoting(result) {
   $('voting-body').innerHTML = [0, 1]
     .map(
       (c) => `
-        <tr>
-          <td>${labelName(c)}</td>
-          <td>${result.counts[c]}</td>
-          <td>${fmt(result.votes[c])}</td>
-        </tr>
-      `,
+          <tr>
+            <td>${labelName(c)}</td>
+            <td>${result.counts[c]}</td>
+            <td>${fmt(result.votes[c])}</td>
+          </tr>
+        `,
     )
     .join('');
 
   $('voting-detail-body').innerHTML = result.neighbors
     .map(
       (x, i) => `
-        <tr>
-          <td>${i + 1}</td>
-          <td>DL-${String(x.index + 1).padStart(5, '0')}</td>
-          <td>${labelName(x.label)}</td>
-          <td>${fmt(x.distance)}</td>
-          <td>${fmt(x.voteWeight)}</td>
-        </tr>
-      `,
+          <tr>
+            <td>${i + 1}</td>
+            <td>
+              DL-${String(x.index + 1).padStart(5, '0')}
+            </td>
+            <td>${labelName(x.label)}</td>
+            <td>${fmt(x.distance)}</td>
+            <td>${fmt(x.voteWeight)}</td>
+          </tr>
+        `,
     )
     .join('');
 
@@ -557,9 +613,13 @@ function render(result, k) {
   $('prediction-label').textContent = 'Label: ' + result.winner;
 
   renderTFIDF(result);
+
   renderDistances(result);
+
   renderNeighbors(result, k);
+
   renderDistanceExplanation(result);
+
   renderVoting(result);
 }
 
@@ -578,20 +638,30 @@ $('classify-form').addEventListener('submit', (event) => {
 
   if (!text) {
     $('error-message').textContent = 'Masukkan teks berita terlebih dahulu.';
+
     return;
   }
 
   if (!modelData) {
     $('error-message').textContent = 'Model belum selesai dimuat.';
+
     return;
   }
 
   if (!modelData.vocabulary || modelData.indptr.length !== modelData.labels.length + 1) {
     $('error-message').textContent = 'Struktur data model tidak valid.';
+
+    return;
+  }
+
+  if (!Number.isInteger(k) || k < 1 || k > modelData.labels.length) {
+    $('error-message').textContent = 'Nilai K tidak valid.';
+
     return;
   }
 
   $('submit-button').disabled = true;
+
   $('submit-button').textContent = 'Menghitung...';
 
   setTimeout(() => {
@@ -602,6 +672,7 @@ $('classify-form').addEventListener('submit', (event) => {
         $('error-message').textContent = 'Tidak ada kata pada berita yang cocok ' + 'dengan kosakata model. Coba masukkan ' + 'teks berita yang lebih lengkap.';
 
         $('results').hidden = true;
+
         return;
       }
 
@@ -612,6 +683,7 @@ $('classify-form').addEventListener('submit', (event) => {
       $('error-message').textContent = 'Perhitungan gagal: ' + error.message;
     } finally {
       $('submit-button').disabled = false;
+
       $('submit-button').textContent = 'Proses Klasifikasi';
     }
   }, 30);

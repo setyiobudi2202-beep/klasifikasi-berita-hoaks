@@ -1,102 +1,390 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KNN Classifier - Pemeriksaan Berita</title>
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
-<div class="container">
-<header class="hero">
-  <div class="eyebrow">MACHINE LEARNING · TEXT CLASSIFICATION</div>
-  <h1>KNN Classifier</h1>
-  <p>Pemeriksaan Berita Hoaks menggunakan TF-IDF dan Cosine Distance</p>
-</header>
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
 
-<section class="card dataset-card">
-  <div><h2>Informasi Dataset</h2><p>Dataset bersih berisi <strong>27.436</strong> berita. Model menggunakan <strong>21.948</strong> data latih.</p></div>
-  <div class="stats">
-    <div><strong>27.436</strong><span>Total data</span></div>
-    <div><strong>21.948</strong><span>Data latih</span></div>
-    <div><strong>30.000</strong><span>Fitur TF-IDF</span></div>
-  </div>
-  <p id="model-status" class="status">Memuat model KNN…</p>
-</section>
+    <title>KNN Classifier - Pemeriksaan Berita Hoaks</title>
 
-<section class="card">
-  <h2>Uji Klasifikasi Berita</h2>
-  <form id="classify-form">
-    <label for="news-text">Masukkan teks berita</label>
-    <textarea id="news-text" rows="7" placeholder="Tempelkan teks berita yang ingin diperiksa..." required></textarea>
-    <div class="form-row">
-      <div>
-        <label for="k-value">Jumlah tetangga (K)</label>
-        <select id="k-value">
-          <option value="3">K = 3</option>
-          <option value="5" selected>K = 5</option>
-          <option value="7">K = 7</option>
-        </select>
+    <link
+      rel="stylesheet"
+      href="style.css"
+    />
+  </head>
+
+  <body>
+    <div class="container">
+      <!-- HEADER -->
+      <header class="hero">
+        <div class="eyebrow">MACHINE LEARNING · TEXT CLASSIFICATION</div>
+
+        <h1>KNN Classifier</h1>
+
+        <p>Pemeriksaan Berita Hoaks menggunakan TF-IDF dan Cosine Distance</p>
+      </header>
+
+      <!-- INFORMASI DATASET -->
+      <section class="card dataset-card">
+        <div>
+          <h2>Informasi Dataset</h2>
+
+          <p>
+            Dataset bersih berisi
+            <strong>27.436</strong> berita. Model menggunakan <strong>21.948</strong> data latih.
+          </p>
+        </div>
+
+        <div class="stats">
+          <div>
+            <strong>27.436</strong>
+            <span>Total Data</span>
+          </div>
+
+          <div>
+            <strong>21.948</strong>
+            <span>Data Latih</span>
+          </div>
+
+          <div>
+            <strong>30.000</strong>
+            <span>Fitur TF-IDF</span>
+          </div>
+        </div>
+
+        <p
+          id="model-status"
+          class="status"
+        >
+          Memuat model KNN...
+        </p>
+      </section>
+
+      <!-- FORM KLASIFIKASI -->
+      <section class="card">
+        <h2>Uji Klasifikasi Berita</h2>
+
+        <p>Masukkan teks berita yang ingin diperiksa. Sistem akan melakukan perhitungan TF-IDF dan klasifikasi menggunakan algoritma KNN.</p>
+
+        <form id="classify-form">
+          <label for="news-text"> Masukkan Isi Berita </label>
+
+          <textarea
+            id="news-text"
+            rows="8"
+            placeholder="Tempelkan isi berita yang ingin diperiksa..."
+            required
+          ></textarea>
+
+          <div class="form-row">
+            <div>
+              <label for="k-value"> Jumlah Tetangga (K) </label>
+
+              <select id="k-value">
+                <option value="3">K = 3</option>
+
+                <option
+                  value="5"
+                  selected
+                >
+                  K = 5
+                </option>
+
+                <option value="7">K = 7</option>
+              </select>
+            </div>
+
+            <button
+              id="submit-button"
+              type="submit"
+              disabled
+            >
+              Proses Klasifikasi
+            </button>
+          </div>
+        </form>
+
+        <p
+          id="error-message"
+          class="error"
+          role="alert"
+        ></p>
+      </section>
+
+      <!-- HASIL KLASIFIKASI -->
+      <div
+        id="results"
+        hidden
+      >
+        <section class="card result-card">
+          <div>
+            <div class="eyebrow">HASIL PREDIKSI</div>
+
+            <h2 id="prediction">-</h2>
+
+            <p id="prediction-detail"></p>
+          </div>
+
+          <div
+            class="result-label"
+            id="prediction-label"
+          >
+            -
+          </div>
+        </section>
+
+        <!-- TAHAP 1 TF IDF -->
+        <section class="card">
+          <h2>1. Perhitungan Bobot TF-IDF</h2>
+
+          <p>Sistem menghitung frekuensi kata (TF), nilai IDF dari model, hasil perkalian TF-IDF, dan normalisasi bobot fitur.</p>
+
+          <div class="formula">
+            <strong>Rumus TF-IDF:</strong>
+
+            <p>TF-IDF(t,d) = TF(t,d) × IDF(t)</p>
+
+            <strong>Normalisasi L2:</strong>
+
+            <p>Bobot normalisasi = TF-IDF / √Σ(TF-IDF²)</p>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>No</th>
+                  <th>Kata / Fitur</th>
+                  <th>TF</th>
+                  <th>IDF</th>
+                  <th>TF-IDF</th>
+                  <th>Bobot Normalisasi</th>
+                </tr>
+              </thead>
+
+              <tbody id="tfidf-body"></tbody>
+            </table>
+          </div>
+
+          <p class="information">Maksimal 30 fitur dengan bobot terbesar ditampilkan. Perhitungan menggunakan seluruh fitur yang cocok dengan kosakata model.</p>
+        </section>
+
+        <!-- TAHAP 2 JARAK -->
+        <section class="card">
+          <h2>2. Perhitungan Jarak Seluruh Data Latih</h2>
+
+          <p>Sistem menghitung Cosine Distance antara berita yang diuji dengan seluruh 21.948 data latih.</p>
+
+          <div class="formula">
+            <strong>Rumus Cosine Distance:</strong>
+
+            <p>Distance = 1 - Cosine Similarity</p>
+
+            <p>Cosine Similarity = (A · B) / (||A|| × ||B||)</p>
+          </div>
+
+          <details>
+            <summary>Lihat seluruh jarak 21.948 data latih</summary>
+
+            <div class="table-wrap all-distances">
+              <table>
+                <thead>
+                  <tr>
+                    <th>No</th>
+                    <th>ID Data Latih</th>
+                    <th>Jarak</th>
+                    <th>Label</th>
+                  </tr>
+                </thead>
+
+                <tbody id="distance-body"></tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+
+        <!-- TAHAP 3 TETANGGA -->
+        <section class="card">
+          <h2>3. Menentukan K Tetangga Terdekat (K = <span id="k-heading">5</span>)</h2>
+
+          <p>Data latih diurutkan berdasarkan nilai Cosine Distance terkecil. Kemudian dipilih sebanyak K tetangga terdekat.</p>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Urutan</th>
+                  <th>ID Data Latih</th>
+                  <th>Jarak</th>
+                  <th>Label</th>
+                </tr>
+              </thead>
+
+              <tbody id="neighbors-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- TAHAP 4 RINCIAN COSINE -->
+        <section class="card">
+          <h2>4. Rincian Perhitungan Cosine Distance</h2>
+
+          <p>Menampilkan kontribusi perkalian bobot TF-IDF antara berita uji dan setiap tetangga terdekat.</p>
+
+          <div id="neighbor-calculations"></div>
+        </section>
+
+        <!-- TAHAP 5 VOTING -->
+        <section class="card">
+          <h2>5. Perhitungan Voting Kelas</h2>
+
+          <p>Bobot voting dihitung menggunakan 1 / jarak. Kelas dengan total bobot terbesar menjadi hasil klasifikasi.</p>
+
+          <div class="formula">
+            <strong>Rumus Distance Weighted Voting:</strong>
+
+            <p>W = 1 / d</p>
+          </div>
+
+          <h3>Total Voting Setiap Kelas</h3>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kelas</th>
+                  <th>Jumlah Tetangga</th>
+                  <th>Total Bobot Voting</th>
+                </tr>
+              </thead>
+
+              <tbody id="voting-body"></tbody>
+            </table>
+          </div>
+
+          <h3>Rincian Bobot Voting Setiap Tetangga</h3>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tetangga</th>
+                  <th>ID Data</th>
+                  <th>Kelas</th>
+                  <th>Jarak</th>
+                  <th>Bobot Voting</th>
+                </tr>
+              </thead>
+
+              <tbody id="voting-detail-body"></tbody>
+            </table>
+          </div>
+
+          <div
+            id="final-voting"
+            class="formula final-voting"
+          ></div>
+        </section>
       </div>
-      <button id="submit-button" type="submit" disabled>Proses Klasifikasi</button>
+
+      <!-- EVALUASI MODEL -->
+      <section class="card">
+        <h2>Evaluasi Model</h2>
+
+        <p>
+          <strong>Akurasi Pengujian:</strong>
+          94,52%
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th></th>
+                <th>Prediksi Bukan Hoaks</th>
+                <th>Prediksi Hoaks</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr>
+                <th>Aktual Bukan Hoaks</th>
+                <td>4.093</td>
+                <td>97</td>
+              </tr>
+
+              <tr>
+                <th>Aktual Hoaks</th>
+                <td>204</td>
+                <td>1.094</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Classification Report</h3>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Kelas</th>
+                <th>Precision</th>
+                <th>Recall</th>
+                <th>F1-Score</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr>
+                <td>Bukan Hoaks</td>
+                <td>0,95</td>
+                <td>0,98</td>
+                <td>0,96</td>
+              </tr>
+
+              <tr>
+                <td>Hoaks</td>
+                <td>0,92</td>
+                <td>0,84</td>
+                <td>0,88</td>
+              </tr>
+
+              <tr>
+                <td>Macro Average</td>
+                <td>0,94</td>
+                <td>0,91</td>
+                <td>0,92</td>
+              </tr>
+
+              <tr>
+                <td>Weighted Average</td>
+                <td>0,94</td>
+                <td>0,95</td>
+                <td>0,94</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- CATATAN -->
+      <section class="card note">
+        <h2>Catatan Dataset dan Batasan</h2>
+
+        <p>Label 0 menunjukkan Bukan Hoaks dan label 1 menunjukkan Hoaks. Pada dataset ini, sumber CNN, Kompas, dan Tempo seluruhnya berlabel Bukan Hoaks, sedangkan TurnBackHoax seluruhnya berlabel Hoaks.</p>
+
+        <p>
+          Karena label berkaitan erat dengan sumber berita, model berpotensi mempelajari karakteristik sumber, bukan hanya kebenaran isi berita. Akurasi 94,52% tidak boleh dianggap sebagai bukti bahwa sistem pasti dapat mendeteksi semua
+          berita hoaks.
+        </p>
+      </section>
+
+      <footer>Proyek Machine Learning · KNN Classifier</footer>
     </div>
-  </form>
-  <p id="error-message" class="error" role="alert"></p>
-</section>
 
-<div id="results" hidden>
-  <section class="card result-card">
-    <div><div class="eyebrow">HASIL PREDIKSI</div><h2 id="prediction">-</h2><p id="prediction-detail"></p></div>
-    <div class="result-label" id="prediction-label">-</div>
-  </section>
-
-  <section class="card">
-    <h2>1. Bobot TF-IDF Berita</h2>
-    <p>Bobot fitur dari teks berita yang dimasukkan, ditampilkan dari nilai terbesar (maksimal 30 kata).</p>
-    <div class="table-wrap"><table><thead><tr><th>No</th><th>Kata / Fitur</th><th>Bobot TF-IDF</th></tr></thead><tbody id="tfidf-body"></tbody></table></div>
-  </section>
-
-  <section class="card">
-    <h2>2. Jarak Seluruh Data Latih</h2>
-    <p>Cosine Distance dihitung terhadap seluruh 21.948 data latih. Nilai yang lebih kecil menunjukkan kemiripan yang lebih tinggi.</p>
-    <details>
-      <summary>Lihat seluruh jarak data latih (21.948 data)</summary>
-      <div class="table-wrap all-distances"><table><thead><tr><th>No</th><th>ID Data Latih</th><th>Jarak</th><th>Label</th></tr></thead><tbody id="distance-body"></tbody></table></div>
-    </details>
-  </section>
-
-  <section class="card">
-    <h2>3. Tetangga Terdekat (K = <span id="k-heading">5</span>)</h2>
-    <div class="table-wrap"><table><thead><tr><th>Urutan</th><th>ID Data Latih</th><th>Jarak</th><th>Label</th></tr></thead><tbody id="neighbors-body"></tbody></table></div>
-  </section>
-
-  <section class="card">
-    <h2>4. Perhitungan Voting Kelas</h2>
-    <p>Bobot voting dihitung dengan 1 / jarak. Jika terdapat jarak nol, hanya tetangga dengan jarak nol yang memperoleh bobot.</p>
-    <div class="table-wrap"><table><thead><tr><th>Kelas</th><th>Jumlah Tetangga</th><th>Total Bobot Voting</th></tr></thead><tbody id="voting-body"></tbody></table></div>
-  </section>
-</div>
-
-<section class="card">
-  <h2>Evaluasi Model</h2>
-  <p><strong>Akurasi pengujian:</strong> 94,52%</p>
-  <div class="table-wrap">
-    <table><thead><tr><th></th><th>Prediksi Bukan Hoaks</th><th>Prediksi Hoaks</th></tr></thead>
-    <tbody><tr><th>Aktual Bukan Hoaks</th><td>4.093</td><td>97</td></tr><tr><th>Aktual Hoaks</th><td>204</td><td>1.094</td></tr></tbody></table>
-  </div>
-  <h3>Classification Report</h3>
-  <div class="table-wrap">
-    <table><thead><tr><th>Kelas</th><th>Precision</th><th>Recall</th><th>F1-Score</th></tr></thead>
-    <tbody><tr><td>Bukan Hoaks</td><td>0,95</td><td>0,98</td><td>0,96</td></tr><tr><td>Hoaks</td><td>0,92</td><td>0,84</td><td>0,88</td></tr><tr><td>Macro Average</td><td>0,94</td><td>0,91</td><td>0,92</td></tr><tr><td>Weighted Average</td><td>0,94</td><td>0,95</td><td>0,94</td></tr></tbody></table>
-  </div>
-</section>
-
-<section class="card note">
-  <h2>Catatan Dataset dan Batasan</h2>
-  <p>Label Bukan Hoaks dan label Hoaks. Pada dataset ini, sumber CNN, Kompas, dan Tempo seluruhnya berlabel Bukan Hoaks, sedangkan TurnBackHoax seluruhnya berlabel Hoaks. Karena label berkaitan erat dengan sumber berita, model berpotensi mempelajari karakteristik sumber, bukan hanya kebenaran isi berita. Akurasi 94,52% tidak boleh dianggap sebagai bukti bahwa sistem pasti dapat mendeteksi semua berita hoaks.</p>
-</section>
-<footer>Proyek Machine Learning · KNN Classifier</footer>
-</div>
-<script src="app.js"></script>
-</body>
+    <script src="app.js"></script>
+  </body>
 </html>

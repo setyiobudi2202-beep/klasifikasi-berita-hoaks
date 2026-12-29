@@ -135,14 +135,14 @@ y_train.to_numpy(dtype=np.uint8).tofile(
 )
 
 # Simpan vocabulary dengan indeks fitur asli
-with open(
-    "model/vocabulary.json",
-    "w",
-    encoding="utf-8"
-) as file:
+with open("model/vocabulary.json", "w", encoding="utf-8") as file:
+    vocabulary_json = {
+        kata: int(indeks)
+        for kata, indeks in tfidf.vocabulary_.items()
+    }
 
     json.dump(
-        tfidf.vocabulary_,
+        vocabulary_json,
         file,
         ensure_ascii=False
     )
